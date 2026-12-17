@@ -1,0 +1,6 @@
+{
+  "name": "Duty Roster Management",
+  "description": "Offline-first Progressive Web App for staff shift scheduling, daily and monthly analysis, audit logging, and vector PDF reporting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
