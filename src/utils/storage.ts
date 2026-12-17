@@ -176,6 +176,46 @@ export async function getAllStaff(): Promise<StaffMember[]> {
 
 export async function saveStaffMember(member: StaffMember): Promise<void> {
   await putInStore(STORES.STAFF, member);
+
+  // Propagate updated name, employeeId, role, and department to draft rosters
+  const rosters = await getAllFromStore<MonthlyRoster>(STORES.ROSTERS);
+  const updatedRosters: MonthlyRoster[] = [];
+
+  for (const roster of rosters) {
+    if (roster.status !== 'draft') continue;
+    let changed = false;
+    const nextSnapshots = roster.staffSnapshots.map((snap) => {
+      if (snap.staffId !== member.id) return snap;
+      if (
+        snap.name !== member.name ||
+        snap.employeeId !== member.employeeId ||
+        snap.role !== member.role ||
+        snap.department !== member.department
+      ) {
+        changed = true;
+        return {
+          ...snap,
+          name: member.name,
+          employeeId: member.employeeId,
+          role: member.role,
+          department: member.department,
+        };
+      }
+      return snap;
+    });
+
+    if (changed) {
+      updatedRosters.push({
+        ...roster,
+        staffSnapshots: nextSnapshots,
+        updatedAt: new Date().toISOString(),
+      });
+    }
+  }
+
+  if (updatedRosters.length > 0) {
+    await putManyInStore(STORES.ROSTERS, updatedRosters);
+  }
 }
 
 export async function getAllRosters(): Promise<MonthlyRoster[]> {

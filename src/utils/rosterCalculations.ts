@@ -2,6 +2,7 @@ import {
   DutyCode,
   MonthlyRoster,
   RosterStaffSnapshot,
+  StaffMember,
   VALID_DUTY_CODES,
 } from '../types/roster';
 
@@ -284,19 +285,60 @@ export function calculateDailyAnalysis(
 }
 
 /**
+ * Resolves roster staff snapshots against the live staff directory:
+ * - For active staff members, always prefers current name, employeeId, role, and department.
+ * - For deactivated or deleted historical staff, falls back to the saved snapshot.
+ */
+export function resolveRosterStaffSnapshots(
+  roster: MonthlyRoster,
+  staffList?: StaffMember[]
+): MonthlyRoster {
+  if (!staffList || staffList.length === 0) {
+    return roster;
+  }
+  const staffById = new Map<string, StaffMember>();
+  for (const member of staffList) {
+    staffById.set(member.id, member);
+  }
+
+  const resolvedSnapshots = roster.staffSnapshots.map((snap) => {
+    const live = staffById.get(snap.staffId);
+    if (live && live.active) {
+      return {
+        ...snap,
+        employeeId: live.employeeId,
+        name: live.name,
+        role: live.role,
+        department: live.department,
+      };
+    }
+    return snap;
+  });
+
+  return {
+    ...roster,
+    staffSnapshots: resolvedSnapshots,
+  };
+}
+
+/**
  * Master centralized calculation engine used across Dashboard, Daily Analysis,
  * Monthly Analysis, History previews, and Vector PDF Reports.
  */
-export function calculateRosterSummary(roster: MonthlyRoster): RosterSummaryTotals {
-  const calendarDays = getMonthCalendarDays(roster.year, roster.month);
+export function calculateRosterSummary(
+  roster: MonthlyRoster,
+  staffList?: StaffMember[]
+): RosterSummaryTotals {
+  const resolvedRoster = resolveRosterStaffSnapshots(roster, staffList);
+  const calendarDays = getMonthCalendarDays(resolvedRoster.year, resolvedRoster.month);
   const daysInMonth = calendarDays.length;
   const sundayCount = calendarDays.filter((d) => d.isSunday).length;
 
-  const employeeStats = roster.staffSnapshots.map((staff) =>
-    calculateEmployeeMonthlyStats(staff, roster.assignments[staff.staffId], calendarDays)
+  const employeeStats = resolvedRoster.staffSnapshots.map((staff) =>
+    calculateEmployeeMonthlyStats(staff, resolvedRoster.assignments[staff.staffId], calendarDays)
   );
 
-  const dailyStats = calculateDailyAnalysis(roster, calendarDays);
+  const dailyStats = calculateDailyAnalysis(resolvedRoster, calendarDays);
 
   let M = 0;
   let E = 0;

@@ -23,6 +23,7 @@ import {
   formatMonthYear,
   formatRosterId,
   getMonthName,
+  resolveRosterStaffSnapshots,
 } from '../utils/rosterCalculations';
 import { createSnapshotFromStaff } from '../utils/storage';
 import { DutyBadge, DutyLegend } from '../components/DutyLegend';
@@ -93,6 +94,14 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
     }
   }, [baseRoster?.id, baseRoster?.updatedAt]);
 
+  const resolvedDraftSnapshots = useMemo(() => {
+    if (!baseRoster) return [];
+    return resolveRosterStaffSnapshots(
+      { ...baseRoster, staffSnapshots: draftSnapshots },
+      staff
+    ).staffSnapshots;
+  }, [baseRoster, draftSnapshots, staff]);
+
   // Compute pending changes diff for unsaved indicator and immutable audit logs
   const pendingDiffs = useMemo(() => {
     if (!baseRoster) return [];
@@ -105,7 +114,7 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
       newCode: DutyCode | null;
     }> = [];
 
-    for (const snap of draftSnapshots) {
+    for (const snap of resolvedDraftSnapshots) {
       const origRow = baseRoster.assignments[snap.staffId] ?? {};
       const currRow = draftAssignments[snap.staffId] ?? {};
       const allDays = new Set<number>([
@@ -128,7 +137,7 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
       }
     }
     return diffs;
-  }, [baseRoster, draftAssignments, draftSnapshots]);
+  }, [baseRoster, draftAssignments, resolvedDraftSnapshots]);
 
   const snapshotsChanged = useMemo(() => {
     if (!baseRoster) return false;
@@ -145,14 +154,14 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
     if (!baseRoster) return null;
     return {
       ...baseRoster,
-      staffSnapshots: draftSnapshots,
+      staffSnapshots: resolvedDraftSnapshots,
       assignments: draftAssignments,
     };
-  }, [baseRoster, draftSnapshots, draftAssignments]);
+  }, [baseRoster, resolvedDraftSnapshots, draftAssignments]);
 
   const summary = useMemo(
-    () => (workingRoster ? calculateRosterSummary(workingRoster) : null),
-    [workingRoster]
+    () => (workingRoster ? calculateRosterSummary(workingRoster, staff) : null),
+    [workingRoster, staff]
   );
 
   // Active staff not yet in this roster
@@ -211,7 +220,7 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
       const updatedRoster: MonthlyRoster = {
         ...baseRoster,
         status: targetStatus,
-        staffSnapshots: draftSnapshots,
+        staffSnapshots: resolvedDraftSnapshots,
         assignments: draftAssignments,
         updatedAt: nowIso,
         publishedAt:

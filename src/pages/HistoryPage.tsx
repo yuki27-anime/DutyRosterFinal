@@ -6,12 +6,13 @@ import {
   FileSpreadsheet,
   Search,
 } from 'lucide-react';
-import { AppSettings, AuditLogEntry, MonthlyRoster, PageKey } from '../types/roster';
+import { AppSettings, AuditLogEntry, MonthlyRoster, PageKey, StaffMember } from '../types/roster';
 import { calculateRosterSummary, formatMonthYear } from '../utils/rosterCalculations';
 import { generateAndDownloadReportPdf } from '../utils/pdfGenerator';
 import { DutyBadge } from '../components/DutyLegend';
 
 interface HistoryPageProps {
+  staff: StaffMember[];
   rosters: MonthlyRoster[];
   auditLogs: AuditLogEntry[];
   settings: AppSettings;
@@ -19,6 +20,7 @@ interface HistoryPageProps {
 }
 
 export const HistoryPage: React.FC<HistoryPageProps> = ({
+  staff,
   rosters,
   auditLogs,
   settings,
@@ -85,7 +87,7 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         ) : (
           <div className="grid grid-cols-1 gap-4">
             {rosters.map((roster) => {
-              const summary = calculateRosterSummary(roster);
+              const summary = calculateRosterSummary(roster, staff);
               const archivedCount = roster.staffSnapshots.filter(
                 (s) => !s.activeAtSnapshot
               ).length;
@@ -146,7 +148,9 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => generateAndDownloadReportPdf('combined', roster, settings)}
+                      onClick={() =>
+                        generateAndDownloadReportPdf('combined', roster, settings, undefined, staff)
+                      }
                       className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg bg-black px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#111111]"
                     >
                       <FileDown className="h-3.5 w-3.5" />

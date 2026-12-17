@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
 import { CheckCircle2, FileDown, FileSpreadsheet, FileText, Layers, Users } from 'lucide-react';
-import { AppSettings, MonthlyRoster } from '../types/roster';
+import { AppSettings, MonthlyRoster, StaffMember } from '../types/roster';
 import { calculateRosterSummary, formatMonthYear } from '../utils/rosterCalculations';
 import { generateAndDownloadReportPdf, PdfReportType } from '../utils/pdfGenerator';
 import { DutyLegend } from '../components/DutyLegend';
 
 interface ReportsPageProps {
+  staff: StaffMember[];
   rosters: MonthlyRoster[];
   selectedRosterId: string;
   onSelectRoster: (rosterId: string) => void;
@@ -13,6 +14,7 @@ interface ReportsPageProps {
 }
 
 export const ReportsPage: React.FC<ReportsPageProps> = ({
+  staff,
   rosters,
   selectedRosterId,
   onSelectRoster,
@@ -20,8 +22,8 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 }) => {
   const selectedRoster = rosters.find((r) => r.id === selectedRosterId) ?? rosters[0] ?? null;
   const summary = useMemo(
-    () => (selectedRoster ? calculateRosterSummary(selectedRoster) : null),
-    [selectedRoster]
+    () => (selectedRoster ? calculateRosterSummary(selectedRoster, staff) : null),
+    [selectedRoster, staff]
   );
 
   const [preparedBy, setPreparedBy] = useState(settings.defaultPreparedBy);
@@ -29,7 +31,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 
   const handleDownload = (type: PdfReportType) => {
     if (!selectedRoster) return;
-    const filename = generateAndDownloadReportPdf(type, selectedRoster, settings, preparedBy);
+    const filename = generateAndDownloadReportPdf(type, selectedRoster, settings, preparedBy, staff);
     setLastDownloaded(filename);
   };
 

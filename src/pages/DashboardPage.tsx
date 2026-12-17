@@ -39,7 +39,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
   const inactiveStaffCount = staff.length - activeStaffCount;
   const selectedRoster = rosters.find((r) => r.id === selectedRosterId) ?? rosters[0] ?? null;
 
-  const summary = selectedRoster ? calculateRosterSummary(selectedRoster) : null;
+  const summary = selectedRoster ? calculateRosterSummary(selectedRoster, staff) : null;
+  const activeStaffNameById = new Map(
+    staff.filter((s) => s.active).map((s) => [s.id, s.name])
+  );
 
   const chartItems = summary
     ? [
@@ -318,7 +321,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
                   <li key={log.id} className="py-2.5 flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-black truncate">
-                        {log.staffName}
+                        {activeStaffNameById.get(log.staffId) ?? log.staffName}
                       </p>
                       <p className="text-xs text-neutral-500 font-mono-tabular">
                         {log.dateIso} · {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}

@@ -174,8 +174,12 @@ export default function App() {
 
   const handleSaveStaff = async (member: StaffMember) => {
     await saveStaffMember(member);
-    const updated = await getAllStaff();
-    setStaff(updated);
+    const [updatedStaff, updatedRosters] = await Promise.all([
+      getAllStaff(),
+      getAllRosters(),
+    ]);
+    setStaff(updatedStaff);
+    setRosters(updatedRosters);
   };
 
   const handleSaveRosterWithAudit = async (
@@ -374,6 +378,7 @@ export default function App() {
 
           {activePage === 'daily' && (
             <DailyAnalysisPage
+              staff={staff}
               rosters={rosters}
               selectedRosterId={selectedRosterId}
               onSelectRoster={setSelectedRosterId}
@@ -382,6 +387,7 @@ export default function App() {
 
           {activePage === 'monthly' && (
             <MonthlyAnalysisPage
+              staff={staff}
               rosters={rosters}
               selectedRosterId={selectedRosterId}
               onSelectRoster={setSelectedRosterId}
@@ -390,6 +396,7 @@ export default function App() {
 
           {activePage === 'reports' && (
             <ReportsPage
+              staff={staff}
               rosters={rosters}
               selectedRosterId={selectedRosterId}
               onSelectRoster={setSelectedRosterId}
@@ -399,6 +406,7 @@ export default function App() {
 
           {activePage === 'history' && (
             <HistoryPage
+              staff={staff}
               rosters={rosters}
               auditLogs={auditLogs}
               settings={settings}

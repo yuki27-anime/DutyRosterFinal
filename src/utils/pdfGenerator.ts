@@ -6,9 +6,14 @@ import {
   DUTY_MAP,
   DutyCode,
   MonthlyRoster,
+  StaffMember,
   VALID_DUTY_CODES,
 } from '../types/roster';
-import { calculateRosterSummary, RosterSummaryTotals } from './rosterCalculations';
+import {
+  calculateRosterSummary,
+  resolveRosterStaffSnapshots,
+  RosterSummaryTotals,
+} from './rosterCalculations';
 
 export type PdfReportType = 'roster' | 'individual' | 'daily' | 'combined';
 
@@ -486,9 +491,11 @@ export function generateAndDownloadReportPdf(
   reportType: PdfReportType,
   roster: MonthlyRoster,
   settings: AppSettings,
-  preparedByOverride?: string
+  preparedByOverride?: string,
+  staffList?: StaffMember[]
 ): string {
-  const summary = calculateRosterSummary(roster);
+  const resolvedRoster = resolveRosterStaffSnapshots(roster, staffList);
+  const summary = calculateRosterSummary(resolvedRoster, staffList);
   const preparedBy = (preparedByOverride ?? settings.defaultPreparedBy).trim() || 'Supervisor';
   const generatedAtStr = new Date().toLocaleString();
 
@@ -502,18 +509,18 @@ export function generateAndDownloadReportPdf(
   }) as PdfDocWithTable;
 
   if (reportType === 'roster') {
-    appendRosterGridSection(doc, roster, summary, settings, preparedBy);
+    appendRosterGridSection(doc, resolvedRoster, summary, settings, preparedBy);
   } else if (reportType === 'individual') {
-    appendIndividualAnalysisSection(doc, roster, summary, settings, preparedBy);
+    appendIndividualAnalysisSection(doc, resolvedRoster, summary, settings, preparedBy);
   } else if (reportType === 'daily') {
     appendDailyAnalysisSection(doc, summary, settings, preparedBy);
   } else {
     // Combined report: Landscape Roster -> Portrait Daily -> Portrait Individual
-    appendRosterGridSection(doc, roster, summary, settings, preparedBy);
+    appendRosterGridSection(doc, resolvedRoster, summary, settings, preparedBy);
     doc.addPage('a4', 'portrait');
     appendDailyAnalysisSection(doc, summary, settings, preparedBy);
     doc.addPage('a4', 'portrait');
-    appendIndividualAnalysisSection(doc, roster, summary, settings, preparedBy);
+    appendIndividualAnalysisSection(doc, resolvedRoster, summary, settings, preparedBy);
   }
 
   stampAllPageFooters(doc, preparedBy, generatedAtStr);

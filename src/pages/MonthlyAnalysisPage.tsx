@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Search, X } from 'lucide-react';
-import { MonthlyRoster } from '../types/roster';
+import { MonthlyRoster, StaffMember } from '../types/roster';
 import {
   calculateRosterSummary,
   EmployeeMonthlyStats,
@@ -9,20 +9,22 @@ import {
 import { DutyBadge } from '../components/DutyLegend';
 
 interface MonthlyAnalysisPageProps {
+  staff: StaffMember[];
   rosters: MonthlyRoster[];
   selectedRosterId: string;
   onSelectRoster: (rosterId: string) => void;
 }
 
 export const MonthlyAnalysisPage: React.FC<MonthlyAnalysisPageProps> = ({
+  staff,
   rosters,
   selectedRosterId,
   onSelectRoster,
 }) => {
   const selectedRoster = rosters.find((r) => r.id === selectedRosterId) ?? rosters[0] ?? null;
   const summary = useMemo(
-    () => (selectedRoster ? calculateRosterSummary(selectedRoster) : null),
-    [selectedRoster]
+    () => (selectedRoster ? calculateRosterSummary(selectedRoster, staff) : null),
+    [selectedRoster, staff]
   );
 
   const [search, setSearch] = useState('');
