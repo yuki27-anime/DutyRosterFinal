@@ -365,6 +365,7 @@ export default function App() {
               staff={staff}
               rosters={rosters}
               selectedRosterId={selectedRosterId}
+              settings={settings}
               onSelectRoster={setSelectedRosterId}
               onSaveRosterWithAudit={handleSaveRosterWithAudit}
               onCreateRoster={handleCreateRoster}

@@ -4,6 +4,7 @@ import {
   ArrowLeftRight,
   CheckCircle2,
   Eraser,
+  FileDown,
   Plus,
   RotateCcw,
   Save,
@@ -12,6 +13,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  AppSettings,
   AuditLogEntry,
   DUTY_DEFINITIONS,
   DutyCode,
@@ -27,6 +29,7 @@ import {
   getMonthName,
   resolveRosterStaffSnapshots,
 } from '../utils/rosterCalculations';
+import { generateRosterOnlyPDF } from '../utils/pdfGenerator';
 import { createSnapshotFromStaff } from '../utils/storage';
 import { DutyBadge, DutyLegend } from '../components/DutyLegend';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -35,6 +38,7 @@ interface DutyRosterPageProps {
   staff: StaffMember[];
   rosters: MonthlyRoster[];
   selectedRosterId: string;
+  settings: AppSettings;
   onSelectRoster: (rosterId: string) => void;
   onSaveRosterWithAudit: (
     updatedRoster: MonthlyRoster,
@@ -58,6 +62,7 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
   staff,
   rosters,
   selectedRosterId,
+  settings,
   onSelectRoster,
   onSaveRosterWithAudit,
   onCreateRoster,
@@ -82,6 +87,7 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [pendingSwitchRosterId, setPendingSwitchRosterId] = useState<string | null>(null);
   const [confirmPublishIncomplete, setConfirmPublishIncomplete] = useState(false);
+  const [confirmSaveBeforePdf, setConfirmSaveBeforePdf] = useState(false);
 
   // Swap Duty modal state
   const [showSwapModal, setShowSwapModal] = useState(false);
@@ -222,8 +228,10 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
     }));
   };
 
-  const persistRoster = async (targetStatus: 'draft' | 'published') => {
-    if (!baseRoster) return;
+  const persistRoster = async (
+    targetStatus: 'draft' | 'published'
+  ): Promise<MonthlyRoster | null> => {
+    if (!baseRoster) return null;
     setSaving(true);
     try {
       const nowIso = new Date().toISOString();
@@ -245,9 +253,29 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
           ? `Roster published (${auditEntries.length} change(s) logged).`
           : `Draft saved (${auditEntries.length} change(s) logged).`
       );
+      return updatedRoster;
     } finally {
       setSaving(false);
     }
+  };
+
+  const handleDownloadPdfClick = () => {
+    if (!baseRoster) return;
+    if (hasUnsavedChanges) {
+      setConfirmSaveBeforePdf(true);
+      return;
+    }
+    const filename = generateRosterOnlyPDF(baseRoster, settings, undefined, staff);
+    setFeedbackMsg(`Downloaded ${filename}.`);
+  };
+
+  const handleSaveAndDownloadPdf = async () => {
+    setConfirmSaveBeforePdf(false);
+    if (!baseRoster) return;
+    const savedRoster = await persistRoster(baseRoster.status);
+    if (!savedRoster) return;
+    const filename = generateRosterOnlyPDF(savedRoster, settings, undefined, staff);
+    setFeedbackMsg(`Changes saved and downloaded ${filename}.`);
   };
 
   const handlePublishClick = () => {
@@ -538,6 +566,16 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
                 Discard
               </button>
             )}
+
+            <button
+              type="button"
+              disabled={saving}
+              onClick={handleDownloadPdfClick}
+              className="min-h-[40px] inline-flex items-center gap-1.5 rounded-lg border border-[#E5E5E5] bg-white px-3.5 py-1.5 text-xs font-semibold text-black hover:bg-neutral-100 disabled:opacity-50 whitespace-nowrap"
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              Download PDF
+            </button>
 
             <button
               type="button"
@@ -1058,6 +1096,17 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
           persistRoster('published');
         }}
         onCancel={() => setConfirmPublishIncomplete(false)}
+      />
+
+      {/* Save Unsaved Changes Before Exporting Roster-Only PDF */}
+      <ConfirmDialog
+        open={confirmSaveBeforePdf}
+        title="Save Changes Before Downloading PDF?"
+        message={`You have ${pendingDiffs.length + (snapshotsChanged ? 1 : 0)} unsaved change(s) in this roster. Save your changes first so the downloaded Duty Roster PDF matches your latest edits?`}
+        confirmLabel="Save & Download PDF"
+        cancelLabel="Cancel"
+        onConfirm={handleSaveAndDownloadPdf}
+        onCancel={() => setConfirmSaveBeforePdf(false)}
       />
     </div>
   );

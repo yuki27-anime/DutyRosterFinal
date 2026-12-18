@@ -757,3 +757,151 @@ export function generateAndDownloadReportPdf(
   doc.save(filename);
   return filename;
 }
+
+/**
+ * Clean, roster-only printable PDF exclusively for the Duty Roster screen's
+ * "Download PDF" button (excludes all Monthly Staff & Daily Analysis sections).
+ */
+export function generateRosterOnlyPDF(
+  roster: MonthlyRoster,
+  settings: AppSettings,
+  preparedByOverride?: string,
+  staffList?: StaffMember[]
+): string {
+  const resolvedRoster = resolveRosterStaffSnapshots(roster, staffList);
+  const summary = calculateRosterSummary(resolvedRoster, staffList);
+  const preparedBy = (preparedByOverride ?? settings.defaultPreparedBy).trim() || 'Supervisor';
+  const generatedAtStr = new Date().toLocaleString();
+
+  const doc = new jsPDF({
+    orientation: 'landscape',
+    unit: 'mm',
+    format: 'a4',
+  }) as PdfDocWithTable;
+
+  const startY = drawPageHeader(
+    doc,
+    'Monthly Duty Roster Schedule',
+    summary,
+    settings,
+    preparedBy
+  );
+
+  const headRow = [
+    'Employee ID',
+    'Employee Name',
+    ...summary.calendarDays.map((d) => `${d.day}\n${d.weekdayShort}`),
+  ];
+
+  const bodyRows: string[][] = summary.employeeStats.map((empStats) => {
+    const emp = empStats.staff;
+    const dayCells = summary.calendarDays.map((d) => {
+      const code = resolvedRoster.assignments[emp.staffId]?.[d.day];
+      return code ?? '';
+    });
+    return [emp.employeeId, emp.name, ...dayCells];
+  });
+
+  const dayStartCol = 2;
+  const dayEndCol = dayStartCol + summary.daysInMonth - 1;
+  const sundayIndices = new Set(
+    summary.calendarDays
+      .map((d, idx) => (d.isSunday ? idx + dayStartCol : -1))
+      .filter((idx) => idx >= dayStartCol)
+  );
+
+  const columnStyles: Record<
+    number,
+    { halign?: 'left' | 'center' | 'right'; cellWidth?: number; fontStyle?: 'normal' | 'bold' }
+  > = {
+    0: { halign: 'left', cellWidth: 18 },
+    1: { halign: 'left', cellWidth: 44 },
+  };
+  for (let c = dayStartCol; c <= dayEndCol; c++) {
+    columnStyles[c] = { halign: 'center', cellWidth: 6.9 };
+  }
+
+  autoTable(doc, {
+    startY,
+    head: [headRow],
+    body: bodyRows,
+    theme: 'grid',
+    showHead: 'everyPage',
+    tableWidth: 'wrap',
+    margin: { left: 8, right: 8, top: 28, bottom: 16 },
+    styles: {
+      fontSize: 5.8,
+      cellPadding: { top: 1.2, right: 0.3, bottom: 1.2, left: 0.3 },
+      valign: 'middle',
+      halign: 'center',
+      lineColor: [215, 215, 215],
+      lineWidth: 0.18,
+      textColor: [20, 20, 20],
+      overflow: 'linebreak',
+    },
+    headStyles: {
+      fillColor: [17, 17, 17],
+      textColor: [255, 255, 255],
+      fontStyle: 'bold',
+      fontSize: 5.5,
+      halign: 'center',
+    },
+    columnStyles,
+    didParseCell: (data) => {
+      const colIdx = data.column.index;
+      if (data.section === 'head') {
+        if (sundayIndices.has(colIdx)) {
+          data.cell.styles.fillColor = [64, 64, 64];
+        }
+        if (colIdx <= 1) {
+          data.cell.styles.halign = 'left';
+        }
+        return;
+      }
+
+      if (data.section === 'body' && colIdx >= dayStartCol && colIdx <= dayEndCol) {
+        const rawVal = String(data.cell.raw ?? '').trim() as DutyCode;
+        if (VALID_DUTY_CODES.has(rawVal)) {
+          const def = DUTY_MAP[rawVal];
+          data.cell.styles.fillColor = def.pdfFillRgb;
+          data.cell.styles.textColor = def.pdfTextRgb;
+          data.cell.styles.fontStyle = 'bold';
+        } else if (sundayIndices.has(colIdx)) {
+          data.cell.styles.fillColor = [242, 242, 242];
+        }
+      }
+    },
+    didDrawPage: (data) => {
+      if (data.pageNumber > 1) {
+        drawPageHeader(
+          doc,
+          'Monthly Duty Roster Schedule (Continued)',
+          summary,
+          settings,
+          preparedBy
+        );
+      }
+    },
+  });
+
+  const pageHeight = doc.internal.pageSize.getHeight();
+  let legendY = (doc.lastAutoTable?.finalY ?? startY + 30) + 4.5;
+  if (legendY + 12 > pageHeight - 14) {
+    doc.addPage('a4', 'landscape');
+    legendY =
+      drawPageHeader(
+        doc,
+        'Monthly Duty Roster Schedule - Legend',
+        summary,
+        settings,
+        preparedBy
+      ) + 2;
+  }
+
+  drawLegendStrip(doc, legendY);
+  stampAllPageFooters(doc, preparedBy, generatedAtStr);
+
+  const filename = `DutyRoster_${roster.id}_Duty-Roster-Schedule.pdf`;
+  doc.save(filename);
+  return filename;
+}
