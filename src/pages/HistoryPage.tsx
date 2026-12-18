@@ -29,21 +29,34 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
   const [tab, setTab] = useState<'rosters' | 'audit'>('rosters');
   const [auditSearch, setAuditSearch] = useState('');
   const [auditRosterFilter, setAuditRosterFilter] = useState('all');
+  const [auditTypeFilter, setAuditTypeFilter] = useState<'all' | 'swap' | 'edit'>('all');
+
+  const swapCount = useMemo(
+    () => auditLogs.filter((entry) => entry.actionType === 'swap').length,
+    [auditLogs]
+  );
 
   const filteredLogs = useMemo(() => {
     const q = auditSearch.trim().toLowerCase();
     return auditLogs.filter((entry) => {
       if (auditRosterFilter !== 'all' && entry.rosterId !== auditRosterFilter) return false;
+      const isSwap = entry.actionType === 'swap';
+      if (auditTypeFilter === 'swap' && !isSwap) return false;
+      if (auditTypeFilter === 'edit' && isSwap) return false;
       if (!q) return true;
       return (
         entry.staffName.toLowerCase().includes(q) ||
         entry.employeeId.toLowerCase().includes(q) ||
         entry.dateIso.includes(q) ||
         (entry.previousCode ?? '').toLowerCase().includes(q) ||
-        (entry.newCode ?? '').toLowerCase().includes(q)
+        (entry.newCode ?? '').toLowerCase().includes(q) ||
+        (entry.swapPartner?.staffName ?? '').toLowerCase().includes(q) ||
+        (entry.swapPartner?.employeeId ?? '').toLowerCase().includes(q) ||
+        (entry.swapPartner?.dateIso ?? '').includes(q) ||
+        (entry.summaryText ?? '').toLowerCase().includes(q)
       );
     });
-  }, [auditLogs, auditSearch, auditRosterFilter]);
+  }, [auditLogs, auditSearch, auditRosterFilter, auditTypeFilter]);
 
   return (
     <div className="space-y-5">
@@ -164,31 +177,56 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
         )
       ) : (
         <div className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
             <div className="relative flex-1 max-w-md">
               <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-neutral-400" />
               <input
                 type="search"
                 value={auditSearch}
                 onChange={(e) => setAuditSearch(e.target.value)}
-                placeholder="Filter by employee name, ID, date, or shift code..."
+                placeholder="Filter by employee name, ID, date, swap, or shift code..."
                 className="w-full min-h-[44px] rounded-lg border border-[#E5E5E5] bg-white pl-9 pr-3 py-2 text-sm text-black placeholder:text-neutral-400 focus:border-black focus:outline-none"
               />
             </div>
 
-            <select
-              aria-label="Filter Audit Log by Month"
-              value={auditRosterFilter}
-              onChange={(e) => setAuditRosterFilter(e.target.value)}
-              className="min-h-[44px] rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-sm text-black focus:border-black focus:outline-none"
-            >
-              <option value="all">All Months ({auditLogs.length} entries)</option>
-              {rosters.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {formatMonthYear(r.year, r.month)}
-                </option>
-              ))}
-            </select>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="inline-flex items-center rounded-lg border border-[#E5E5E5] bg-[#F7F7F7] p-1">
+                {(
+                  [
+                    { key: 'all', label: `All (${auditLogs.length})` },
+                    { key: 'swap', label: `Swaps (${swapCount})` },
+                    { key: 'edit', label: `Edits (${auditLogs.length - swapCount})` },
+                  ] as const
+                ).map((item) => (
+                  <button
+                    key={item.key}
+                    type="button"
+                    onClick={() => setAuditTypeFilter(item.key)}
+                    className={`min-h-[34px] rounded-md px-3 py-1 text-xs font-semibold transition-colors whitespace-nowrap ${
+                      auditTypeFilter === item.key
+                        ? 'bg-black text-white'
+                        : 'text-neutral-600 hover:text-black'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+
+              <select
+                aria-label="Filter Audit Log by Month"
+                value={auditRosterFilter}
+                onChange={(e) => setAuditRosterFilter(e.target.value)}
+                className="min-h-[44px] rounded-lg border border-[#E5E5E5] bg-white px-3 py-2 text-sm text-black focus:border-black focus:outline-none"
+              >
+                <option value="all">All Months ({auditLogs.length} entries)</option>
+                {rosters.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {formatMonthYear(r.year, r.month)}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
 
           {filteredLogs.length === 0 ? (
@@ -202,35 +240,79 @@ export const HistoryPage: React.FC<HistoryPageProps> = ({
                   <thead>
                     <tr className="border-b border-[#E5E5E5] bg-[#F7F7F7] text-xs font-semibold text-neutral-700">
                       <th className="px-4 py-3 whitespace-nowrap">Timestamp</th>
-                      <th className="px-4 py-3 whitespace-nowrap">Employee</th>
-                      <th className="px-4 py-3 whitespace-nowrap">Roster Date</th>
-                      <th className="px-4 py-3 whitespace-nowrap">Previous</th>
-                      <th className="px-4 py-3 whitespace-nowrap">New</th>
+                      <th className="px-3 py-3 whitespace-nowrap">Action</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Employee(s) &amp; Date</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Shift Exchange</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#E5E5E5]">
-                    {filteredLogs.map((log) => (
-                      <tr key={log.id} className="hover:bg-[#F7F7F7]/60">
-                        <td className="px-4 py-3 font-mono-tabular text-xs text-neutral-600 whitespace-nowrap">
-                          {new Date(log.timestamp).toLocaleString()}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <div className="font-medium text-black">{log.staffName}</div>
-                          <div className="font-mono-tabular text-xs text-neutral-500">
-                            {log.employeeId}
-                          </div>
-                        </td>
-                        <td className="px-4 py-3 font-mono-tabular text-xs font-semibold text-black whitespace-nowrap">
-                          {log.dateIso}
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <DutyBadge code={log.previousCode} size="xs" />
-                        </td>
-                        <td className="px-4 py-3 whitespace-nowrap">
-                          <DutyBadge code={log.newCode} size="xs" />
-                        </td>
-                      </tr>
-                    ))}
+                    {filteredLogs.map((log) => {
+                      const isSwap = log.actionType === 'swap' && !!log.swapPartner;
+                      return (
+                        <tr key={log.id} className="hover:bg-[#F7F7F7]/60 align-top">
+                          <td className="px-4 py-3 font-mono-tabular text-xs text-neutral-600 whitespace-nowrap">
+                            {new Date(log.timestamp).toLocaleString()}
+                          </td>
+                          <td className="px-3 py-3 whitespace-nowrap">
+                            {isSwap ? (
+                              <span className="inline-flex items-center rounded bg-black px-2 py-0.5 text-[10px] font-bold tracking-wide text-white">
+                                SWAP
+                              </span>
+                            ) : (
+                              <span className="text-xs font-semibold text-neutral-500">Edit</span>
+                            )}
+                          </td>
+                          <td className="px-4 py-3">
+                            {isSwap && log.swapPartner ? (
+                              <div className="space-y-1">
+                                <p className="text-xs font-semibold text-black">
+                                  {log.summaryText ??
+                                    `SWAP: ${log.staffName} (${log.dateIso}) ⇄ ${log.swapPartner.staffName} (${log.swapPartner.dateIso})`}
+                                </p>
+                                <p className="font-mono-tabular text-[11px] text-neutral-500">
+                                  {log.employeeId} ({log.dateIso}) ⇄ {log.swapPartner.employeeId} ({log.swapPartner.dateIso})
+                                </p>
+                              </div>
+                            ) : (
+                              <div>
+                                <div className="font-medium text-black">{log.staffName}</div>
+                                <div className="font-mono-tabular text-xs text-neutral-500">
+                                  {log.employeeId} · {log.dateIso}
+                                </div>
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            {isSwap && log.swapPartner ? (
+                              <div className="space-y-1.5">
+                                <div className="flex items-center gap-1.5 text-xs">
+                                  <span className="text-neutral-600 w-24 truncate">
+                                    {log.staffName.split(' ')[0]}:
+                                  </span>
+                                  <DutyBadge code={log.previousCode} size="xs" />
+                                  <span className="text-neutral-400">→</span>
+                                  <DutyBadge code={log.newCode} size="xs" />
+                                </div>
+                                <div className="flex items-center gap-1.5 text-xs">
+                                  <span className="text-neutral-600 w-24 truncate">
+                                    {log.swapPartner.staffName.split(' ')[0]}:
+                                  </span>
+                                  <DutyBadge code={log.swapPartner.previousCode} size="xs" />
+                                  <span className="text-neutral-400">→</span>
+                                  <DutyBadge code={log.swapPartner.newCode} size="xs" />
+                                </div>
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                <DutyBadge code={log.previousCode} size="xs" />
+                                <span className="text-xs text-neutral-400">→</span>
+                                <DutyBadge code={log.newCode} size="xs" />
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

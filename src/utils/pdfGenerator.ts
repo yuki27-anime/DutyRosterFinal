@@ -151,44 +151,121 @@ function appendRosterGridSection(
 ): void {
   const startY = drawPageHeader(
     doc,
-    'Monthly Duty Roster (Report A)',
+    'Monthly Duty Roster, Staff Totals & Daily Counts (Report A)',
     summary,
     settings,
     preparedBy
   );
 
   const headRow = [
-    'Employee',
+    'ID',
+    'Name',
     ...summary.calendarDays.map((d) => `${d.day}\n${d.weekdayShort[0]}`),
     'M',
     'E',
     'N',
     'O',
-    'Sun O',
+    'Sun\nOff',
+    'EL',
+    'CL',
+    'CCL',
+    'ML',
   ];
 
-  const bodyRows = summary.employeeStats.map((empStats) => {
+  type PdfCellInput = string | { content: string; colSpan: number };
+
+  const bodyRows: PdfCellInput[][] = summary.employeeStats.map((empStats) => {
     const emp = empStats.staff;
     const dayCells = summary.calendarDays.map((d) => {
       const code = roster.assignments[emp.staffId]?.[d.day];
       return code ?? '';
     });
     return [
-      `${emp.name}\n(${emp.employeeId})`,
+      emp.employeeId,
+      emp.name,
       ...dayCells,
       String(empStats.M),
       String(empStats.E),
       String(empStats.N),
       String(empStats.O),
       String(empStats.sundayOff),
+      String(empStats.EL),
+      String(empStats.CL),
+      String(empStats.CCL),
+      String(empStats.ML),
     ];
   });
 
+  // Employee summary totals row
+  const totalsRowIdx = bodyRows.length;
+  bodyRows.push([
+    '',
+    `TOTAL (${summary.staffCount})`,
+    ...summary.calendarDays.map(() => ''),
+    String(summary.M),
+    String(summary.E),
+    String(summary.N),
+    String(summary.O),
+    String(summary.sundayOff),
+    String(summary.EL),
+    String(summary.CL),
+    String(summary.CCL),
+    String(summary.ML),
+  ]);
+
+  // Daily Analysis count rows (M, E, N, O only) aligned directly under each date column
+  const dailyMetrics: Array<{
+    code: DutyCode;
+    getDayCount: (row: (typeof summary.dailyStats)[number]) => number;
+  }> = [
+    { code: 'M', getDayCount: (r) => r.M },
+    { code: 'E', getDayCount: (r) => r.E },
+    { code: 'N', getDayCount: (r) => r.N },
+    { code: 'O', getDayCount: (r) => r.O },
+  ];
+
+  const dailyRowMeta = new Map<number, DutyCode>();
+  const emptySummaryCells = new Array<string>(9).fill('');
+
+  for (const metric of dailyMetrics) {
+    const rowIndex = bodyRows.length;
+    dailyRowMeta.set(rowIndex, metric.code);
+
+    bodyRows.push([
+      { content: metric.code, colSpan: 2 },
+      ...summary.dailyStats.map((d) => String(metric.getDayCount(d))),
+      ...emptySummaryCells,
+    ]);
+  }
+
   const sundayIndices = new Set(
     summary.calendarDays
-      .map((d, idx) => (d.isSunday ? idx + 1 : -1))
-      .filter((idx) => idx > 0)
+      .map((d, idx) => (d.isSunday ? idx + 2 : -1))
+      .filter((idx) => idx >= 2)
   );
+
+  const dayStartCol = 2;
+  const dayEndCol = dayStartCol + summary.daysInMonth - 1;
+  const summaryStartCol = dayEndCol + 1;
+
+  const columnStyles: Record<
+    number,
+    { halign?: 'left' | 'center' | 'right'; cellWidth?: number; fontStyle?: 'normal' | 'bold' }
+  > = {
+    0: { halign: 'left', cellWidth: 14 },
+    1: { halign: 'left', cellWidth: 29 },
+  };
+  for (let c = dayStartCol; c <= dayEndCol; c++) {
+    columnStyles[c] = { halign: 'center', cellWidth: 5.95 };
+  }
+  const summaryWidths = [5.8, 5.8, 5.8, 5.8, 7.5, 5.8, 5.8, 6.8, 5.8];
+  summaryWidths.forEach((w, idx) => {
+    columnStyles[summaryStartCol + idx] = {
+      halign: 'right',
+      cellWidth: w,
+      fontStyle: idx === 4 ? 'bold' : 'normal',
+    };
+  });
 
   autoTable(doc, {
     startY,
@@ -196,32 +273,79 @@ function appendRosterGridSection(
     body: bodyRows,
     theme: 'grid',
     showHead: 'everyPage',
-    margin: { left: 10, right: 10, top: 28, bottom: 16 },
+    tableWidth: 'wrap',
+    margin: { left: 6, right: 6, top: 28, bottom: 16 },
     styles: {
-      fontSize: 6.5,
-      cellPadding: 1.3,
+      fontSize: 5.0,
+      cellPadding: { top: 0.85, right: 0.2, bottom: 0.85, left: 0.2 },
       valign: 'middle',
       halign: 'center',
-      lineColor: [220, 220, 220],
-      lineWidth: 0.2,
+      lineColor: [215, 215, 215],
+      lineWidth: 0.18,
       textColor: [20, 20, 20],
+      overflow: 'linebreak',
     },
     headStyles: {
       fillColor: [17, 17, 17],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
-      fontSize: 6.5,
+      fontSize: 5.0,
+      halign: 'center',
     },
-    columnStyles: {
-      0: { halign: 'left', cellWidth: 32 },
-    },
+    columnStyles,
     didParseCell: (data) => {
-      if (data.section === 'head' && sundayIndices.has(data.column.index)) {
-        data.cell.styles.fillColor = [55, 55, 55];
+      const colIdx = data.column.index;
+      if (data.section === 'head') {
+        if (sundayIndices.has(colIdx)) {
+          data.cell.styles.fillColor = [64, 64, 64];
+        } else if (colIdx >= summaryStartCol) {
+          data.cell.styles.fillColor = [38, 38, 38];
+        }
+        if (colIdx <= 1) {
+          data.cell.styles.halign = 'left';
+        }
+        return;
       }
+
       if (data.section === 'body') {
-        const colIdx = data.column.index;
-        if (colIdx >= 1 && colIdx <= summary.daysInMonth) {
+        const rowIdx = data.row.index;
+
+        if (rowIdx === totalsRowIdx) {
+          data.cell.styles.fillColor = [236, 236, 236];
+          data.cell.styles.fontStyle = 'bold';
+          data.cell.styles.textColor = [0, 0, 0];
+          return;
+        }
+
+        const dailyCode = dailyRowMeta.get(rowIdx);
+        if (dailyCode) {
+          const def = DUTY_MAP[dailyCode];
+          if (colIdx === 0) {
+            data.cell.styles.fillColor = def.pdfFillRgb;
+            data.cell.styles.textColor = def.pdfTextRgb;
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.halign = 'center';
+          } else if (colIdx >= dayStartCol && colIdx <= dayEndCol) {
+            const countVal = Number(data.cell.raw ?? 0);
+            if (sundayIndices.has(colIdx)) {
+              data.cell.styles.fillColor = [242, 242, 242];
+            } else {
+              data.cell.styles.fillColor = [255, 255, 255];
+            }
+            if (countVal > 0) {
+              data.cell.styles.textColor = [17, 17, 17];
+              data.cell.styles.fontStyle = 'bold';
+            } else {
+              data.cell.styles.textColor = [155, 155, 155];
+              data.cell.styles.fontStyle = 'normal';
+            }
+          } else {
+            data.cell.styles.fillColor = [250, 250, 250];
+          }
+          return;
+        }
+
+        if (colIdx >= dayStartCol && colIdx <= dayEndCol) {
           const rawVal = String(data.cell.raw ?? '').trim() as DutyCode;
           if (VALID_DUTY_CODES.has(rawVal)) {
             const def = DUTY_MAP[rawVal];
@@ -231,6 +355,8 @@ function appendRosterGridSection(
           } else if (sundayIndices.has(colIdx)) {
             data.cell.styles.fillColor = [242, 242, 242];
           }
+        } else if (colIdx >= summaryStartCol) {
+          data.cell.styles.fillColor = [250, 250, 250];
         }
       }
     },
@@ -238,7 +364,7 @@ function appendRosterGridSection(
       if (data.pageNumber > 1) {
         drawPageHeader(
           doc,
-          'Monthly Duty Roster (Report A - Continued)',
+          'Monthly Duty Roster, Staff Totals & Daily Counts (Report A - Continued)',
           summary,
           settings,
           preparedBy
@@ -247,8 +373,21 @@ function appendRosterGridSection(
     },
   });
 
-  const finalY = doc.lastAutoTable?.finalY ?? startY + 30;
-  drawLegendStrip(doc, finalY + 5);
+  const pageHeight = doc.internal.pageSize.getHeight();
+  let legendY = (doc.lastAutoTable?.finalY ?? startY + 30) + 4;
+  if (legendY + 12 > pageHeight - 14) {
+    doc.addPage('a4', 'landscape');
+    legendY =
+      drawPageHeader(
+        doc,
+        'Monthly Duty Roster & Legend (Report A - Continued)',
+        summary,
+        settings,
+        preparedBy
+      ) + 2;
+  }
+
+  drawLegendStrip(doc, legendY);
 }
 
 function appendDailyAnalysisSection(
@@ -259,54 +398,136 @@ function appendDailyAnalysisSection(
 ): void {
   const startY = drawPageHeader(
     doc,
-    'Daily Shift Analysis (Report C)',
+    'Daily Shift, Off & Leave Analysis (Report C)',
     summary,
     settings,
     preparedBy
   );
 
-  const bodyRows = summary.dailyStats.map((row) => [
-    row.dateIso,
-    row.weekdayFull,
-    String(row.M),
-    String(row.E),
-    String(row.N),
-    row.morningStaff.map((s) => s.name.split(' ')[0]).join(', ') || '—',
-    row.eveningStaff.map((s) => s.name.split(' ')[0]).join(', ') || '—',
-    row.nightStaff.map((s) => s.name.split(' ')[0]).join(', ') || '—',
+  const bodyRows = summary.dailyStats.map((row) => {
+    const shiftStaffSummary = [
+      row.morningStaff.length > 0
+        ? `M: ${row.morningStaff.map((s) => s.name.split(' ')[0]).join(', ')}`
+        : '',
+      row.eveningStaff.length > 0
+        ? `E: ${row.eveningStaff.map((s) => s.name.split(' ')[0]).join(', ')}`
+        : '',
+      row.nightStaff.length > 0
+        ? `N: ${row.nightStaff.map((s) => s.name.split(' ')[0]).join(', ')}`
+        : '',
+    ]
+      .filter(Boolean)
+      .join(' | ');
+
+    return [
+      row.dateIso,
+      row.weekdayShort,
+      String(row.M),
+      String(row.E),
+      String(row.N),
+      String(row.totalWorkingShifts),
+      String(row.O),
+      String(row.EL),
+      String(row.CL),
+      String(row.CCL),
+      String(row.ML),
+      String(row.totalLeaves),
+      shiftStaffSummary || '—',
+    ];
+  });
+
+  const totalWorkingAll = summary.M + summary.E + summary.N;
+  bodyRows.push([
+    'TOTAL',
+    `${summary.daysInMonth}d`,
+    String(summary.M),
+    String(summary.E),
+    String(summary.N),
+    String(totalWorkingAll),
+    String(summary.O),
+    String(summary.EL),
+    String(summary.CL),
+    String(summary.CCL),
+    String(summary.ML),
+    String(summary.totalLeaves),
+    'Active Shifts = M+E+N',
   ]);
+
+  const totalsRowIdx = bodyRows.length - 1;
 
   autoTable(doc, {
     startY,
-    head: [['Date', 'Day', 'M', 'E', 'N', 'Morning Staff', 'Evening Staff', 'Night Staff']],
+    head: [
+      [
+        'Date',
+        'Day',
+        'M',
+        'E',
+        'N',
+        'Shifts',
+        'O',
+        'EL',
+        'CL',
+        'CCL',
+        'ML',
+        'Leaves',
+        'Assigned Shift Staff (M / E / N)',
+      ],
+    ],
     body: bodyRows,
     theme: 'grid',
     showHead: 'everyPage',
-    margin: { left: 12, right: 12, top: 28, bottom: 16 },
+    margin: { left: 8, right: 8, top: 28, bottom: 16 },
     styles: {
-      fontSize: 7.5,
-      cellPadding: 2,
-      lineColor: [225, 225, 225],
-      lineWidth: 0.2,
+      fontSize: 6.5,
+      cellPadding: 1.5,
+      lineColor: [220, 220, 220],
+      lineWidth: 0.18,
       textColor: [20, 20, 20],
+      valign: 'middle',
     },
     headStyles: {
       fillColor: [17, 17, 17],
       textColor: [255, 255, 255],
       fontStyle: 'bold',
+      fontSize: 6.5,
     },
     columnStyles: {
-      0: { cellWidth: 22 },
-      1: { cellWidth: 21 },
-      2: { halign: 'right', cellWidth: 10 },
-      3: { halign: 'right', cellWidth: 10 },
-      4: { halign: 'right', cellWidth: 10 },
+      0: { cellWidth: 18 },
+      1: { cellWidth: 14.5 },
+      2: { halign: 'right', cellWidth: 7 },
+      3: { halign: 'right', cellWidth: 7 },
+      4: { halign: 'right', cellWidth: 7 },
+      5: { halign: 'right', cellWidth: 10, fontStyle: 'bold' },
+      6: { halign: 'right', cellWidth: 7 },
+      7: { halign: 'right', cellWidth: 7 },
+      8: { halign: 'right', cellWidth: 7 },
+      9: { halign: 'right', cellWidth: 8 },
+      10: { halign: 'right', cellWidth: 7 },
+      11: { halign: 'right', cellWidth: 10.5, fontStyle: 'bold' },
+      12: { halign: 'left', cellWidth: 80 },
     },
     didParseCell: (data) => {
+      if (data.section === 'head') {
+        if (data.column.index === 5 || data.column.index === 11) {
+          data.cell.styles.fillColor = [45, 45, 45];
+        }
+      }
       if (data.section === 'body') {
+        if (data.row.index === totalsRowIdx) {
+          data.cell.styles.fillColor = [235, 235, 235];
+          data.cell.styles.fontStyle = 'bold';
+          return;
+        }
         const dayIdx = data.row.index;
         const isSun = summary.dailyStats[dayIdx]?.isSunday;
-        if (isSun) {
+        if (data.column.index === 5) {
+          data.cell.styles.fillColor = [238, 238, 238];
+          data.cell.styles.fontStyle = 'bold';
+        } else if (data.column.index === 11) {
+          data.cell.styles.fillColor = [245, 245, 245];
+          data.cell.styles.fontStyle = 'bold';
+        } else if (isSun) {
           data.cell.styles.fillColor = [245, 245, 245];
           if (data.column.index <= 1) {
             data.cell.styles.fontStyle = 'bold';
@@ -318,7 +539,7 @@ function appendDailyAnalysisSection(
       if (data.pageNumber > 1) {
         drawPageHeader(
           doc,
-          'Daily Shift Analysis (Report C - Continued)',
+          'Daily Shift, Off & Leave Analysis (Report C - Continued)',
           summary,
           settings,
           preparedBy
@@ -329,12 +550,12 @@ function appendDailyAnalysisSection(
 
   const finalY = doc.lastAutoTable?.finalY ?? startY + 40;
   doc.setFont('helvetica', 'italic');
-  doc.setFontSize(8);
+  doc.setFontSize(7.5);
   doc.setTextColor(80, 80, 80);
   doc.text(
-    'Note: Morning (M), Evening (E), and Night (N) counts strictly exclude Normal Off (O) and all Leave codes.',
-    12,
-    finalY + 6
+    'Note: Active Shifts (M + E + N) strictly exclude Normal Off (O) and Leaves (EL + CL + CCL + ML).',
+    8,
+    finalY + 5.5
   );
 }
 

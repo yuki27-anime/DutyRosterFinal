@@ -49,7 +49,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
       title: 'Monthly Duty Roster',
       format: 'A4 Landscape · Repeating Headers',
       description:
-        'Full color-coded monthly grid across all staff and calendar dates with Sunday columns shaded, totals (M/E/N/O/Sun Off), and legend.',
+        'Full color-coded monthly calendar grid across all staff with Sunday columns shaded, complete summary totals (M/E/N/O/Sun Off/EL/CL/CCL/ML), and legend.',
       icon: <FileSpreadsheet className="h-5 w-5" />,
     },
     {
@@ -65,9 +65,9 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
       type: 'daily',
       code: 'Report C',
       title: 'Daily Shift Analysis',
-      format: 'A4 Portrait · Staffing Counts',
+      format: 'A4 Portrait · Staffing, Off & Leaves',
       description:
-        'Date-by-date staffing count table for Morning (M), Evening (E), and Night (N) shifts with assigned staff lists (excluding O & leaves).',
+        'Date-by-date staffing breakdown showing M, E, N, Active Shifts (M+E+N), Normal Off (O), EL, CL, CCL, ML, Total Leaves, and assigned shift staff.',
       icon: <FileText className="h-5 w-5" />,
     },
     {

@@ -161,6 +161,16 @@ export interface MonthlyRoster {
   publishedAt?: string;
 }
 
+export interface AuditSwapPartner {
+  staffId: string;
+  employeeId: string;
+  staffName: string;
+  day: number;
+  dateIso: string;
+  previousCode: DutyCode | null;
+  newCode: DutyCode | null;
+}
+
 export interface AuditLogEntry {
   id: string;
   rosterId: string;
@@ -174,6 +184,10 @@ export interface AuditLogEntry {
   previousCode: DutyCode | null;
   newCode: DutyCode | null;
   timestamp: string;
+  actionType?: 'edit' | 'swap';
+  swapId?: string;
+  swapPartner?: AuditSwapPartner;
+  summaryText?: string;
 }
 
 export interface AppSettings {

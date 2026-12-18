@@ -317,23 +317,43 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({
               </p>
             ) : (
               <ul className="mt-3 divide-y divide-[#E5E5E5]">
-                {recentLogs.map((log) => (
-                  <li key={log.id} className="py-2.5 flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <p className="text-sm font-medium text-black truncate">
-                        {activeStaffNameById.get(log.staffId) ?? log.staffName}
-                      </p>
-                      <p className="text-xs text-neutral-500 font-mono-tabular">
-                        {log.dateIso} · {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <DutyBadge code={log.previousCode} size="xs" />
-                      <span className="text-xs text-neutral-400">→</span>
-                      <DutyBadge code={log.newCode} size="xs" />
-                    </div>
-                  </li>
-                ))}
+                {recentLogs.map((log) => {
+                  const primaryName = activeStaffNameById.get(log.staffId) ?? log.staffName;
+                  const isSwap = log.actionType === 'swap' && !!log.swapPartner;
+                  const partnerName = log.swapPartner
+                    ? activeStaffNameById.get(log.swapPartner.staffId) ?? log.swapPartner.staffName
+                    : '';
+
+                  return (
+                    <li key={log.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5">
+                          {isSwap && (
+                            <span className="rounded bg-black px-1.5 py-0.5 text-[9px] font-bold tracking-wide text-white shrink-0">
+                              SWAP
+                            </span>
+                          )}
+                          <p className="text-sm font-medium text-black truncate">
+                            {isSwap ? `${primaryName} ⇄ ${partnerName}` : primaryName}
+                          </p>
+                        </div>
+                        <p className="text-xs text-neutral-500 font-mono-tabular truncate">
+                          {isSwap && log.swapPartner
+                            ? `${log.dateIso} / ${log.swapPartner.dateIso}`
+                            : log.dateIso}{' '}
+                          · {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <DutyBadge code={log.previousCode} size="xs" />
+                        <span className="text-xs text-neutral-400">
+                          {isSwap ? '⇄' : '→'}
+                        </span>
+                        <DutyBadge code={log.newCode} size="xs" />
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

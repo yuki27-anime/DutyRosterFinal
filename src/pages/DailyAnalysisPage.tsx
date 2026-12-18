@@ -60,7 +60,7 @@ export const DailyAnalysisPage: React.FC<DailyAnalysisPageProps> = ({
 
       {summary ? (
         <>
-          <div className="grid grid-cols-3 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="rounded-xl border border-[#E5E5E5] bg-white p-4">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-medium text-neutral-500">Morning (M)</span>
@@ -82,6 +82,31 @@ export const DailyAnalysisPage: React.FC<DailyAnalysisPageProps> = ({
               </div>
               <p className="mt-2 font-mono-tabular text-2xl font-bold text-black">{summary.N}</p>
             </div>
+            <div className="rounded-xl border border-black bg-[#111111] p-4 text-white">
+              <span className="text-xs font-medium text-neutral-300">Active Shifts</span>
+              <p className="mt-2 font-mono-tabular text-2xl font-bold text-white">
+                {summary.M + summary.E + summary.N}
+              </p>
+              <p className="mt-0.5 text-[11px] text-neutral-400">M + E + N only</p>
+            </div>
+            <div className="rounded-xl border border-[#E5E5E5] bg-white p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-neutral-500">Normal Off (O)</span>
+                <DutyBadge code="O" size="xs" />
+              </div>
+              <p className="mt-2 font-mono-tabular text-2xl font-bold text-black">{summary.O}</p>
+            </div>
+            <div className="rounded-xl border border-[#E5E5E5] bg-white p-4">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-medium text-neutral-500">Total Leaves</span>
+                <span className="font-mono-tabular text-[11px] font-semibold text-neutral-600">
+                  EL/CL/CCL/ML
+                </span>
+              </div>
+              <p className="mt-2 font-mono-tabular text-2xl font-bold text-black">
+                {summary.totalLeaves}
+              </p>
+            </div>
           </div>
 
           <div className="overflow-hidden rounded-xl border border-[#E5E5E5] bg-white">
@@ -89,12 +114,23 @@ export const DailyAnalysisPage: React.FC<DailyAnalysisPageProps> = ({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-[#E5E5E5] bg-[#F7F7F7] text-xs font-semibold text-neutral-700">
-                    <th className="px-4 py-3 whitespace-nowrap">Date</th>
-                    <th className="px-4 py-3 whitespace-nowrap">Day</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Morning (M)</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Evening (E)</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Night (N)</th>
-                    <th className="px-4 py-3 text-right whitespace-nowrap">Details</th>
+                    <th className="px-3.5 py-3 whitespace-nowrap">Date</th>
+                    <th className="px-3 py-3 whitespace-nowrap">Day</th>
+                    <th className="px-2.5 py-3 text-right whitespace-nowrap">M</th>
+                    <th className="px-2.5 py-3 text-right whitespace-nowrap">E</th>
+                    <th className="px-2.5 py-3 text-right whitespace-nowrap">N</th>
+                    <th className="px-3 py-3 text-right whitespace-nowrap bg-[#111111] text-white">
+                      Active Shifts
+                    </th>
+                    <th className="px-2.5 py-3 text-right whitespace-nowrap">O</th>
+                    <th className="px-2.5 py-3 text-right whitespace-nowrap">EL</th>
+                    <th className="px-2.5 py-3 text-right whitespace-nowrap">CL</th>
+                    <th className="px-2.5 py-3 text-right whitespace-nowrap">CCL</th>
+                    <th className="px-2.5 py-3 text-right whitespace-nowrap">ML</th>
+                    <th className="px-3 py-3 text-right whitespace-nowrap bg-neutral-200/70 text-black">
+                      Leaves
+                    </th>
+                    <th className="px-3 py-3 text-right whitespace-nowrap">Details</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#E5E5E5]">
@@ -108,28 +144,49 @@ export const DailyAnalysisPage: React.FC<DailyAnalysisPageProps> = ({
                           : 'bg-white hover:bg-[#F7F7F7]'
                       }`}
                     >
-                      <td className="px-4 py-3 font-mono-tabular text-xs font-semibold text-black whitespace-nowrap">
+                      <td className="px-3.5 py-3 font-mono-tabular text-xs font-semibold text-black whitespace-nowrap">
                         {row.dateIso}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="px-3 py-3 whitespace-nowrap">
                         <span
                           className={`text-xs font-medium ${
                             row.isSunday ? 'font-bold text-black' : 'text-neutral-700'
                           }`}
                         >
-                          {row.weekdayFull}
+                          {row.weekdayShort}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-right font-mono-tabular font-semibold text-black">
+                      <td className="px-2.5 py-3 text-right font-mono-tabular font-semibold text-black">
                         {row.M}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono-tabular font-semibold text-black">
+                      <td className="px-2.5 py-3 text-right font-mono-tabular font-semibold text-black">
                         {row.E}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono-tabular font-semibold text-black">
+                      <td className="px-2.5 py-3 text-right font-mono-tabular font-semibold text-black">
                         {row.N}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="px-3 py-3 text-right font-mono-tabular font-bold text-black bg-neutral-100 border-x border-[#E5E5E5]">
+                        {row.totalWorkingShifts}
+                      </td>
+                      <td className="px-2.5 py-3 text-right font-mono-tabular font-semibold text-neutral-700">
+                        {row.O}
+                      </td>
+                      <td className="px-2.5 py-3 text-right font-mono-tabular text-neutral-700">
+                        {row.EL}
+                      </td>
+                      <td className="px-2.5 py-3 text-right font-mono-tabular text-neutral-700">
+                        {row.CL}
+                      </td>
+                      <td className="px-2.5 py-3 text-right font-mono-tabular text-neutral-700">
+                        {row.CCL}
+                      </td>
+                      <td className="px-2.5 py-3 text-right font-mono-tabular text-neutral-700">
+                        {row.ML}
+                      </td>
+                      <td className="px-3 py-3 text-right font-mono-tabular font-semibold text-black bg-[#F7F7F7]">
+                        {row.totalLeaves}
+                      </td>
+                      <td className="px-3 py-3 text-right">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -144,6 +201,30 @@ export const DailyAnalysisPage: React.FC<DailyAnalysisPageProps> = ({
                       </td>
                     </tr>
                   ))}
+
+                  <tr className="border-t-2 border-black bg-[#F7F7F7] font-semibold">
+                    <td className="px-3.5 py-3 text-xs text-black whitespace-nowrap">
+                      Monthly Totals
+                    </td>
+                    <td className="px-3 py-3 font-mono-tabular text-xs text-neutral-600">
+                      {summary.daysInMonth}d
+                    </td>
+                    <td className="px-2.5 py-3 text-right font-mono-tabular">{summary.M}</td>
+                    <td className="px-2.5 py-3 text-right font-mono-tabular">{summary.E}</td>
+                    <td className="px-2.5 py-3 text-right font-mono-tabular">{summary.N}</td>
+                    <td className="px-3 py-3 text-right font-mono-tabular font-bold bg-neutral-200 border-x border-[#E5E5E5]">
+                      {summary.M + summary.E + summary.N}
+                    </td>
+                    <td className="px-2.5 py-3 text-right font-mono-tabular">{summary.O}</td>
+                    <td className="px-2.5 py-3 text-right font-mono-tabular">{summary.EL}</td>
+                    <td className="px-2.5 py-3 text-right font-mono-tabular">{summary.CL}</td>
+                    <td className="px-2.5 py-3 text-right font-mono-tabular">{summary.CCL}</td>
+                    <td className="px-2.5 py-3 text-right font-mono-tabular">{summary.ML}</td>
+                    <td className="px-3 py-3 text-right font-mono-tabular font-bold">
+                      {summary.totalLeaves}
+                    </td>
+                    <td className="px-3 py-3" />
+                  </tr>
                 </tbody>
               </table>
             </div>
@@ -173,7 +254,7 @@ export const DailyAnalysisPage: React.FC<DailyAnalysisPageProps> = ({
                   {selectedDay.dateIso} · {selectedDay.weekdayFull}
                 </h2>
                 <p className="text-xs text-neutral-500 font-mono-tabular">
-                  Working shifts: M={selectedDay.M} · E={selectedDay.E} · N={selectedDay.N}
+                  Active Shifts: {selectedDay.totalWorkingShifts} (M={selectedDay.M}, E={selectedDay.E}, N={selectedDay.N}) · Off={selectedDay.O} · Leaves={selectedDay.totalLeaves}
                 </p>
               </div>
               <button

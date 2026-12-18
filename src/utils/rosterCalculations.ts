@@ -41,6 +41,12 @@ export interface DailyShiftAnalysisRow {
   E: number;
   N: number;
   totalWorkingShifts: number;
+  O: number;
+  EL: number;
+  CL: number;
+  CCL: number;
+  ML: number;
+  totalLeaves: number;
   morningStaff: RosterStaffSnapshot[];
   eveningStaff: RosterStaffSnapshot[];
   nightStaff: RosterStaffSnapshot[];
@@ -113,6 +119,11 @@ export function formatMonthYear(year: number, month: number): string {
 
 export function getMonthName(month: number): string {
   return MONTH_NAMES[month - 1] ?? `Month ${month}`;
+}
+
+export function formatDayMonthShort(day: number, month: number): string {
+  const monthShort = (MONTH_NAMES[month - 1] ?? '').slice(0, 3);
+  return `${String(day).padStart(2, '0')} ${monthShort}`;
 }
 
 /**
@@ -263,6 +274,19 @@ export function calculateDailyAnalysis(
     const M = morningStaff.length;
     const E = eveningStaff.length;
     const N = nightStaff.length;
+    const O = offStaff.length;
+
+    let EL = 0;
+    let CL = 0;
+    let CCL = 0;
+    let ML = 0;
+    for (const lv of leaveStaff) {
+      if (lv.code === 'EL') EL += 1;
+      else if (lv.code === 'CL') CL += 1;
+      else if (lv.code === 'CCL') CCL += 1;
+      else if (lv.code === 'ML') ML += 1;
+    }
+    const totalLeaves = EL + CL + CCL + ML;
 
     return {
       day: calDay.day,
@@ -274,6 +298,12 @@ export function calculateDailyAnalysis(
       E,
       N,
       totalWorkingShifts: M + E + N,
+      O,
+      EL,
+      CL,
+      CCL,
+      ML,
+      totalLeaves,
       morningStaff,
       eveningStaff,
       nightStaff,
