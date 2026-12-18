@@ -793,7 +793,9 @@ export function generateRosterOnlyPDF(
     ...summary.calendarDays.map((d) => `${d.day}\n${d.weekdayShort}`),
   ];
 
-  const bodyRows: string[][] = summary.employeeStats.map((empStats) => {
+  type PdfCellInput = string | { content: string; colSpan: number };
+
+  const bodyRows: PdfCellInput[][] = summary.employeeStats.map((empStats) => {
     const emp = empStats.staff;
     const dayCells = summary.calendarDays.map((d) => {
       const code = resolvedRoster.assignments[emp.staffId]?.[d.day];
@@ -801,6 +803,26 @@ export function generateRosterOnlyPDF(
     });
     return [emp.employeeId, emp.name, ...dayCells];
   });
+
+  // Daily count footer rows (M, E, N only) aligned under each calendar date
+  const dailyMetrics: Array<{
+    code: DutyCode;
+    getDayCount: (r: (typeof summary.dailyStats)[number]) => number;
+  }> = [
+    { code: 'M', getDayCount: (r) => r.M },
+    { code: 'E', getDayCount: (r) => r.E },
+    { code: 'N', getDayCount: (r) => r.N },
+  ];
+
+  const dailyRowMeta = new Map<number, DutyCode>();
+  for (const metric of dailyMetrics) {
+    const rowIdx = bodyRows.length;
+    dailyRowMeta.set(rowIdx, metric.code);
+    bodyRows.push([
+      { content: metric.code, colSpan: 2 },
+      ...summary.dailyStats.map((d) => String(metric.getDayCount(d))),
+    ]);
+  }
 
   const dayStartCol = 2;
   const dayEndCol = dayStartCol + summary.daysInMonth - 1;
@@ -859,15 +881,41 @@ export function generateRosterOnlyPDF(
         return;
       }
 
-      if (data.section === 'body' && colIdx >= dayStartCol && colIdx <= dayEndCol) {
-        const rawVal = String(data.cell.raw ?? '').trim() as DutyCode;
-        if (VALID_DUTY_CODES.has(rawVal)) {
-          const def = DUTY_MAP[rawVal];
-          data.cell.styles.fillColor = def.pdfFillRgb;
-          data.cell.styles.textColor = def.pdfTextRgb;
-          data.cell.styles.fontStyle = 'bold';
-        } else if (sundayIndices.has(colIdx)) {
-          data.cell.styles.fillColor = [242, 242, 242];
+      if (data.section === 'body') {
+        const dailyCode = dailyRowMeta.get(data.row.index);
+        if (dailyCode) {
+          const def = DUTY_MAP[dailyCode];
+          if (colIdx === 0) {
+            data.cell.styles.fillColor = def.pdfFillRgb;
+            data.cell.styles.textColor = def.pdfTextRgb;
+            data.cell.styles.fontStyle = 'bold';
+            data.cell.styles.halign = 'center';
+          } else if (colIdx >= dayStartCol && colIdx <= dayEndCol) {
+            const countVal = Number(data.cell.raw ?? 0);
+            data.cell.styles.fillColor = sundayIndices.has(colIdx)
+              ? [242, 242, 242]
+              : [255, 255, 255];
+            if (countVal > 0) {
+              data.cell.styles.textColor = [17, 17, 17];
+              data.cell.styles.fontStyle = 'bold';
+            } else {
+              data.cell.styles.textColor = [155, 155, 155];
+              data.cell.styles.fontStyle = 'normal';
+            }
+          }
+          return;
+        }
+
+        if (colIdx >= dayStartCol && colIdx <= dayEndCol) {
+          const rawVal = String(data.cell.raw ?? '').trim() as DutyCode;
+          if (VALID_DUTY_CODES.has(rawVal)) {
+            const def = DUTY_MAP[rawVal];
+            data.cell.styles.fillColor = def.pdfFillRgb;
+            data.cell.styles.textColor = def.pdfTextRgb;
+            data.cell.styles.fontStyle = 'bold';
+          } else if (sundayIndices.has(colIdx)) {
+            data.cell.styles.fillColor = [242, 242, 242];
+          }
         }
       }
     },

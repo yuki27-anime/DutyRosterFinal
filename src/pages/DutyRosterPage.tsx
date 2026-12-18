@@ -629,73 +629,171 @@ export const DutyRosterPage: React.FC<DutyRosterPageProps> = ({
                       </div>
                     </th>
                   ))}
+                  {[
+                    { key: 'M', label: 'M', minW: 'min-w-[42px]', isStart: true },
+                    { key: 'E', label: 'E', minW: 'min-w-[42px]' },
+                    { key: 'N', label: 'N', minW: 'min-w-[42px]' },
+                    { key: 'O', label: 'O', minW: 'min-w-[42px]' },
+                    { key: 'sunOff', label: 'Sun Off', minW: 'min-w-[56px]' },
+                    { key: 'EL', label: 'EL', minW: 'min-w-[42px]' },
+                    { key: 'CL', label: 'CL', minW: 'min-w-[42px]' },
+                    { key: 'CCL', label: 'CCL', minW: 'min-w-[44px]' },
+                    { key: 'ML', label: 'ML', minW: 'min-w-[42px]' },
+                  ].map((col) => (
+                    <th
+                      key={col.key}
+                      className={`${col.minW} ${
+                        col.isStart ? 'border-l-2 border-l-neutral-400' : ''
+                      } border-r border-[#E5E5E5] last:border-r-0 bg-[#111111] px-1.5 py-2 text-center text-[11px] font-bold text-white whitespace-nowrap`}
+                    >
+                      {col.label}
+                    </th>
+                  ))}
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-[#E5E5E5]">
-                {workingRoster.staffSnapshots.length === 0 ? (
+                {summary.employeeStats.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={summary.daysInMonth + 1}
+                      colSpan={summary.daysInMonth + 10}
                       className="px-6 py-10 text-center text-sm text-neutral-500"
                     >
                       No staff in this roster yet. Add active staff in Staff Management or click Sync Active Staff.
                     </td>
                   </tr>
                 ) : (
-                  workingRoster.staffSnapshots.map((emp) => (
-                    <tr key={emp.staffId} className="group">
-                      <td className="sticky left-0 z-10 border-r border-[#E5E5E5] bg-white group-hover:bg-[#F7F7F7] px-3 py-2 transition-colors">
-                        <div className="text-xs sm:text-sm font-semibold text-black truncate max-w-[145px] sm:max-w-[185px]">
-                          {emp.name}
-                        </div>
-                        <div className="font-mono-tabular text-[11px] text-neutral-500 truncate">
-                          {emp.employeeId}
-                          {!emp.activeAtSnapshot ? ' · Archived' : ''}
-                        </div>
-                      </td>
+                  summary.employeeStats.map((empStats) => {
+                    const emp = empStats.staff;
+                    const monthlyValues = [
+                      { key: 'M', val: empStats.M, isStart: true, bold: true },
+                      { key: 'E', val: empStats.E, bold: true },
+                      { key: 'N', val: empStats.N, bold: true },
+                      { key: 'O', val: empStats.O, bold: true },
+                      { key: 'sunOff', val: empStats.sundayOff, bold: true, mutedTone: true },
+                      { key: 'EL', val: empStats.EL },
+                      { key: 'CL', val: empStats.CL },
+                      { key: 'CCL', val: empStats.CCL },
+                      { key: 'ML', val: empStats.ML },
+                    ];
 
-                      {summary.calendarDays.map((d) => {
-                        const code = workingRoster.assignments[emp.staffId]?.[d.day];
-                        const isSelected =
-                          activeCell?.staffId === emp.staffId && activeCell?.day === d.day;
+                    return (
+                      <tr key={emp.staffId} className="group">
+                        <td className="sticky left-0 z-10 border-r border-[#E5E5E5] bg-white group-hover:bg-[#F7F7F7] px-3 py-2 transition-colors">
+                          <div className="text-xs sm:text-sm font-semibold text-black truncate max-w-[145px] sm:max-w-[185px]">
+                            {emp.name}
+                          </div>
+                          <div className="font-mono-tabular text-[11px] text-neutral-500 truncate">
+                            {emp.employeeId}
+                            {!emp.activeAtSnapshot ? ' · Archived' : ''}
+                          </div>
+                        </td>
 
+                        {summary.calendarDays.map((d) => {
+                          const code = workingRoster.assignments[emp.staffId]?.[d.day];
+                          const isSelected =
+                            activeCell?.staffId === emp.staffId && activeCell?.day === d.day;
+
+                          return (
+                            <td
+                              key={d.day}
+                              className={`border-r border-[#E5E5E5] p-1 text-center ${
+                                d.isSunday ? 'bg-neutral-100/90' : 'bg-white'
+                              }`}
+                            >
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setActiveCell({
+                                    staffId: emp.staffId,
+                                    staffName: emp.name,
+                                    employeeId: emp.employeeId,
+                                    day: d.day,
+                                    dateIso: d.dateIso,
+                                    weekdayFull: d.weekdayFull,
+                                    isSunday: d.isSunday,
+                                  })
+                                }
+                                className={`min-h-[40px] min-w-[40px] w-full flex items-center justify-center rounded-md transition ${
+                                  isSelected
+                                    ? 'ring-2 ring-black bg-neutral-100'
+                                    : 'hover:bg-neutral-100'
+                                }`}
+                                aria-label={`${emp.name}, ${d.dateIso}, ${code ?? 'Unassigned'}`}
+                              >
+                                <DutyBadge code={code} size="xs" />
+                              </button>
+                            </td>
+                          );
+                        })}
+
+                        {monthlyValues.map((m) => (
+                          <td
+                            key={m.key}
+                            className={`${
+                              m.isStart ? 'border-l-2 border-l-neutral-400' : ''
+                            } border-r border-[#E5E5E5] last:border-r-0 bg-[#F7F7F7]/70 group-hover:bg-[#F7F7F7] px-2 py-2 text-center font-mono-tabular text-xs transition-colors ${
+                              m.val > 0
+                                ? m.mutedTone
+                                  ? 'font-semibold text-neutral-700'
+                                  : m.bold
+                                    ? 'font-bold text-black'
+                                    : 'font-semibold text-black'
+                                : 'text-neutral-400'
+                            }`}
+                          >
+                            {m.val}
+                          </td>
+                        ))}
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+
+              {summary.employeeStats.length > 0 && (
+                <tfoot className="border-t-2 border-black divide-y divide-[#E5E5E5]">
+                  {(
+                    [
+                      { code: 'M', label: 'Morning Count' },
+                      { code: 'E', label: 'Evening Count' },
+                      { code: 'N', label: 'Night Count' },
+                      { code: 'O', label: 'Normal Off' },
+                    ] as const
+                  ).map((rowMeta) => (
+                    <tr key={rowMeta.code} className="bg-[#F7F7F7]">
+                      <th
+                        scope="row"
+                        className="sticky left-0 z-10 border-r border-[#E5E5E5] bg-[#F7F7F7] px-3 py-2 text-left"
+                      >
+                        <div className="flex items-center gap-2">
+                          <DutyBadge code={rowMeta.code} size="xs" />
+                          <span className="text-xs font-semibold text-black whitespace-nowrap">
+                            {rowMeta.label}
+                          </span>
+                        </div>
+                      </th>
+                      {summary.dailyStats.map((d) => {
+                        const count = d[rowMeta.code];
                         return (
                           <td
                             key={d.day}
-                            className={`border-r border-[#E5E5E5] p-1 text-center ${
-                              d.isSunday ? 'bg-neutral-100/90' : 'bg-white'
-                            }`}
+                            className={`border-r border-[#E5E5E5] px-1.5 py-2 text-center font-mono-tabular text-xs ${
+                              d.isSunday ? 'bg-neutral-200/70' : 'bg-[#F7F7F7]'
+                            } ${count > 0 ? 'font-bold text-black' : 'text-neutral-400'}`}
                           >
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setActiveCell({
-                                  staffId: emp.staffId,
-                                  staffName: emp.name,
-                                  employeeId: emp.employeeId,
-                                  day: d.day,
-                                  dateIso: d.dateIso,
-                                  weekdayFull: d.weekdayFull,
-                                  isSunday: d.isSunday,
-                                })
-                              }
-                              className={`min-h-[40px] min-w-[40px] w-full flex items-center justify-center rounded-md transition ${
-                                isSelected
-                                  ? 'ring-2 ring-black bg-neutral-100'
-                                  : 'hover:bg-neutral-100'
-                              }`}
-                              aria-label={`${emp.name}, ${d.dateIso}, ${code ?? 'Unassigned'}`}
-                            >
-                              <DutyBadge code={code} size="xs" />
-                            </button>
+                            {count}
                           </td>
                         );
                       })}
+                      <td
+                        colSpan={9}
+                        className="border-l-2 border-l-neutral-400 bg-[#F7F7F7] px-3 py-2"
+                      />
                     </tr>
-                  ))
-                )}
-              </tbody>
+                  ))}
+                </tfoot>
+              )}
             </table>
           </div>
         </div>
