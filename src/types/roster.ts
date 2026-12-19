@@ -78,8 +78,8 @@ export const DUTY_DEFINITIONS: DutyDefinition[] = [
   },
   {
     code: 'CCL',
-    label: 'Compensatory Casual Leave',
-    shortLabel: 'Comp Lv',
+    label: 'Child Care Leave',
+    shortLabel: 'Child Care',
     category: 'leave',
     bgHex: '#CCFBF1',
     textHex: '#115E59',
